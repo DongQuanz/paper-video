@@ -1,57 +1,78 @@
-# paper-video
+<div align="center">
 
-[English](README.md) · [Tiếng Việt](README.vi.md)
+<a href="https://github.com/DongQuanz/paper-video">
+  <img src="assets/banner.svg" alt="paper-video — Video giải thích bài báo khoa học dễ hiểu chuẩn 1080p" width="100%" />
+</a>
 
-Agent skill và bộ công cụ CLI độc lập giúp biến bài báo khoa học (PDF hoặc LaTeX) thành video giải thích 1080p dễ hiểu — có giọng đọc neural tiếng Việt hoặc tiếng Anh tự nhiên, cấu trúc kể chuyện 5 hồi và phụ đề ASS chuẩn tọa độ 1920×1080.
+<br /><br />
+
+[![License: MIT](https://img.shields.io/badge/License-MIT-0F172A?style=flat-square&logo=opensourceinitiative&logoColor=white)](LICENSE)
+[![Python 3.10+](https://img.shields.io/badge/Python-3.10%2B-1E3A5F?style=flat-square&logo=python&logoColor=white)](requirements.txt)
+[![FFmpeg](https://img.shields.io/badge/FFmpeg-libass%20%2B%20loudnorm-14532D?style=flat-square&logo=ffmpeg&logoColor=white)](#yêu-cầu-môi-trường)
+[![Agent Skill](https://img.shields.io/badge/Agent%20Skill-Antigravity%20%C2%B7%20Claude%20%C2%B7%20Codex-7C2D12?style=flat-square)](SKILL.md)
+
+<p>
+  <a href="README.md">English</a> &nbsp;·&nbsp; <strong>Tiếng Việt</strong>
+</p>
+
+<p>
+  <a href="#vì-sao-cần-paper-video">Vì sao cần</a> &nbsp;·&nbsp;
+  <a href="#kiến-trúc-pipeline">Kiến trúc</a> &nbsp;·&nbsp;
+  <a href="#cài-đặt--đồng-bộ">Cài đặt</a> &nbsp;·&nbsp;
+  <a href="#chạy-nhanh">Chạy nhanh</a> &nbsp;·&nbsp;
+  <a href="#tham-số-cli">Tham số CLI</a>
+</p>
+
+</div>
+
+---
+
+**`paper-video`** là một Agent Skill kèm bộ công cụ CLI độc lập giúp chuyển bài báo khoa học (PDF hoặc LaTeX) thành **video giải thích 1080p30 dễ hiểu** — có giọng đọc neural tiếng Việt hoặc tiếng Anh tự nhiên, mạch kể chuyện 5 hồi, chuẩn âm lượng `-16 LUFS` và phụ đề ASS chính xác theo tọa độ `1920×1080`.
 
 Dùng trực tiếp với **Antigravity**, **Claude Code**, **Codex**, hoặc chạy độc lập từ terminal trên bất kỳ máy nào.
 
 ---
 
-## Giải quyết vấn đề gì?
+## Vì sao cần `paper-video`?
 
-Phần lớn pipeline tự động chuyển bài báo thành video thường vướng ba lỗi quen thuộc:
+Phần lớn pipeline chuyển bài báo thành video thường coi video như một bản đọc lại file PDF. Cách làm đó hay gặp 4 vấn đề cố hữu — và `paper-video` xử lý trực tiếp từng điểm một:
 
-1. **Đọc chép tuần tự theo mục bài báo.** Đi thẳng từ `Abstract → Intro → Method → Table 1 → Table 2 → Conclusion` phù hợp để phản biện kiểm tra, nhưng khiến người xem video bị ngợp thuật ngữ và nhanh mất mạch.
-2. **Giọng đọc cứng và ngắt quãng vô lý.** `gTTS` mặc định có ngữ điệu phẳng, dấu phẩy trong ký hiệu như `(x, y, z)` tạo khoảng lặng dài giả tạo giữa các chữ cái, còn lỗi đứt WebSocket `1006` hay làm gãy giữa chừng khi tổng hợp nhiều câu.
-3. **Phụ đề bị phóng to hoặc đè lên biểu đồ.** Truyền trực tiếp `.srt` kèm `force_style` vào FFmpeg khiến `libass` mặc định dùng `PlayResY=288`, làm chữ bị phóng to gấp `3.75×` che mất nội dung slide.
-
-`paper-video` xử lý trọn gói cả ba điểm trên bằng bộ nguyên tắc biên tập/ngữ điệu rõ ràng kết hợp hai script Python đã kiểm thử thực tế.
+| Vấn đề | Pipeline thông thường | `paper-video` |
+|---|---|---|
+| **Mạch kể chuyện** | Đọc tuần tự `Abstract → Method → Table 1 → Table 2 → Conclusion` | Tái cấu trúc thành **mạch kể 5 hồi** xoay quanh câu hỏi gợi tò mò, trực giác, cao trào và cú ngoặt |
+| **Giọng đọc & Ngữ điệu** | `gTTS` đều đều, ngắt cứng ở `(x, y, z)` hoặc `—`, dễ gãy vì lỗi WebSocket `1006` | **Edge Neural TTS** (`~1.5×`), chuẩn hóa ngữ điệu cho tai nghe, cache SHA-1 theo câu, retry 8 lần và nén khoảng lặng `0.26s` |
+| **Số liệu** | Đọc thuộc lòng hàng dài số thập phân và khoảng tin cậy 95% | **Quy tắc 2 con số**: biểu đồ giữ độ chính xác tuyệt đối; lời nói chỉ nhấn tối đa 2–3 con số đắt giá mỗi cảnh |
+| **Phụ đề** | Đốt `.srt` kèm `force_style` bị `libass` quy về `PlayResY=288` (phóng to `3.75×`) | Xuất `.ass` khai báo rõ `PlayResX: 1920` / `PlayResY: 1080`, khóa gọn trong **vùng an toàn 115 px** dưới đáy slide |
 
 ---
 
-## Cấu trúc thư mục
+## Kiến trúc pipeline
 
-```text
-paper-video/
-├── SKILL.md                          # File đầu vào của skill (Antigravity, Claude Code, Codex)
-├── references/
-│   ├── storytelling.md               # Cấu trúc 5 hồi, quy tắc 2 con số, ví dụ trước/sau
-│   └── voice_and_prosody.md          # Thứ tự ưu tiên TTS, luật xử lý dấu câu, tốc độ ~1.5x
-├── scripts/
-│   ├── tts_vi.py                     # Edge Neural TTS có cache theo câu, retry & chuẩn hóa ngữ điệu
-│   └── render_slides_video.py        # Ghép video 1080p30 song song, phụ đề ASS 1920×1080 & -16 LUFS
-├── examples/
-│   ├── scenes.example.json           # File kịch bản mẫu
-│   └── glossary.example.json         # File từ điển phát âm mẫu theo từng bài báo
-├── requirements.txt
-└── LICENSE
+```mermaid
+flowchart LR
+    A["Bài báo gốc<br/>PDF / LaTeX"] --> B["Kịch bản 5 hồi<br/>& Slide 1080p"]
+    B --> C["scenes.json<br/>+ glossary.json"]
+    C --> D["tts_vi.py<br/>Edge Neural + Cache<br/>+ Nén khoảng lặng"]
+    D --> E["scene_NN.wav<br/>+ manifest.json"]
+    B --> F["slide_NN.png<br/>vùng đệm 115px"]
+    E --> G["render_slides_video.py<br/>Song song x264 + ASS<br/>-16 LUFS Loudnorm"]
+    F --> G
+    G --> H["explainer.mp4<br/>+ explainer.srt"]
 ```
 
-### Điểm nổi bật
+### Nguyên tắc cốt lõi
 
-- **Cấu trúc kể chuyện 5 hồi vì người nghe hiểu** — Tổ chức lại bài báo theo mạch: câu hỏi mở đầu gây tò mò → trực giác bằng ẩn dụ đời thường → giải pháp tưởng như hoàn hảo → cú ngoặt từ thực nghiệm quyết định → góc nhìn mới và giới hạn trung thực. Biểu đồ giữ nguyên số thập phân và khoảng tin cậy; lời nói chỉ nhấn tối đa 2–3 con số đắt giá mỗi cảnh.
-- **Giọng đọc neural ổn định (`scripts/tts_vi.py`)** — Dùng Microsoft Edge Neural (`vi-VN-NamMinhNeural`, `vi-VN-HoaiMyNeural` hoặc giọng đa ngôn ngữ), có cache từng câu ra đĩa theo mã SHA-1 và tự thử lại tối đa 8 lần với độ trễ ngẫu nhiên để vượt qua lỗi `1006`.
-- **Tiền xử lý ngữ điệu cho tai nghe** — Tự động bỏ khoảng ngắt cứng trong bộ ký hiệu như `(x, y, z)`, đổi số thập phân sang `"phẩy"`, `%` sang `"phần trăm"`, xử lý dấu gạch ngang dài `—` và ngoặc đơn, đồng thời nhận `--glossary` tùy chỉnh theo bài báo mà vẫn giữ nguyên ký hiệu gốc trên phụ đề.
-- **Tốc độ ~1.5× tự nhiên & nén khoảng lặng chết** — Kết hợp tốc độ gốc của mô hình neural (`--rate "+30%"`) với `atempo=1.12` giữ cao độ và bộ lọc `silenceremove` cắt gọn mọi khoảng lặng giữa câu dài quá `0.26s`.
-- **Phụ đề ASS chuẩn 1920×1080 (`scripts/render_slides_video.py`)** — Xuất `.ass` khai báo rõ `PlayResX: 1920` và `PlayResY: 1080` nằm gọn trong vùng an toàn 115 px dưới đáy slide, render song song nhiều luồng (`libx264`, chuẩn âm lượng `-16 LUFS`, `+faststart`) và tự xuất kèm file `.srt`.
+- **Ưu tiên người nghe hiểu** (`references/storytelling.md`) — Bài báo viết để phản biện kiểm chứng; video làm để người xem hình thành mô hình tư duy. Mọi kịch bản đi theo 5 hồi: *Nghịch lý mở đầu → Trực giác → Giải pháp tưởng như hoàn hảo → Cú ngoặt thực nghiệm → Góc nhìn mới & giới hạn trung thực*.
+- **Viết cho tai nghe, không viết cho mắt đọc** (`references/voice_and_prosody.md`) — `normalize_spoken_vi` khử khoảng ngắt cứng trong `(x, y, z)`, đổi số thập phân sang `"phẩy"`, `%` sang `"phần trăm"`, xử lý dấu gạch ngang dài `—` và nhận `--glossary` riêng theo từng bài báo mà vẫn giữ nguyên ký hiệu học thuật trên phụ đề.
+- **Tốc độ ~1.5× tự nhiên, không méo giọng** — Kết hợp tốc độ gốc của mô hình neural (`--rate "+30%"`) với `atempo=1.12` giữ cao độ và `silenceremove` cắt gọn mọi khoảng lặng chết dài quá `0.26s`.
+- **Chạy lại nhanh, không mất công** — Từng câu sau khi tổng hợp được lưu cache theo mã SHA-1 (`voice|rate|spoken_text`). Sửa 2 câu rồi chạy lại sẽ chỉ gọi TTS đúng 2 câu đó. Bước ghép video chạy song song nhiều luồng và nối không giảm chất lượng (`+faststart`).
 
 ---
 
 ## Yêu cầu môi trường
 
-- **Python** 3.10 trở lên
-- **FFmpeg** và **FFprobe** có sẵn trên `PATH` (có bật filter `ass` / `libass`)
+- **Python** `3.10+`
+- **FFmpeg** và **FFprobe** có trên `PATH` (có bật `libass`)
 - **Thư viện Python:** `edge-tts` (`pip install -r requirements.txt`)
 
 Kiểm tra nhanh FFmpeg đã hỗ trợ filter `ass` chưa:
@@ -62,11 +83,11 @@ ffmpeg -hide_banner -filters | grep " ass "
 
 ---
 
-## Cài đặt & đồng bộ giữa nhiều máy
+## Cài đặt & đồng bộ
 
-### Cách 1 · Cài làm Agent Skill dùng chung (khuyên dùng cho Antigravity, Claude Code & Codex)
+### Dùng làm Agent Skill (Antigravity, Claude Code & Codex)
 
-Clone repo vào `~/.agents/skills/paper-video` rồi tạo symlink tới các agent bạn đang dùng:
+Clone một lần vào `~/.agents/skills/paper-video` rồi tạo symlink tới các agent bạn dùng:
 
 ```bash
 mkdir -p ~/.agents/skills
@@ -82,13 +103,13 @@ mkdir -p ~/.gemini/config/skills
 ln -sfn ~/.agents/skills/paper-video ~/.gemini/config/skills/paper-video
 ```
 
-Khi chuyển sang máy khác hoặc muốn lấy bản cập nhật mới:
+Đồng bộ cập nhật trên máy khác:
 
 ```bash
 git -C ~/.agents/skills/paper-video pull
 ```
 
-### Cách 2 · Dùng độc lập qua dòng lệnh
+### Dùng độc lập qua dòng lệnh
 
 ```bash
 git clone https://github.com/DongQuanz/paper-video.git
@@ -99,11 +120,9 @@ pip install -r requirements.txt
 
 ---
 
-## Chạy nhanh (Quickstart)
+## Chạy nhanh
 
-### 1. Chuẩn bị kịch bản từng cảnh (`scenes.json`)
-
-Mỗi cảnh gồm `id` (số nguyên), `title` và lời thuyết minh `narration`:
+### 1. Tạo kịch bản từng cảnh (`scenes.json`)
 
 ```json
 [
@@ -120,7 +139,7 @@ Mỗi cảnh gồm `id` (số nguyên), `title` và lời thuyết minh `narrati
 ]
 ```
 
-Tuỳ chọn: tạo thêm `glossary.json` để chuẩn hóa cách đọc các thuật ngữ riêng của bài báo (xem mẫu tại [`examples/glossary.example.json`](examples/glossary.example.json)).
+> **Mẹo:** Tạo thêm [`glossary.json`](examples/glossary.example.json) theo từng bài báo để chỉnh cách đọc tên mô hình hoặc từ viết tắt mà vẫn giữ nguyên chữ gốc trên phụ đề.
 
 ### 2. Tổng hợp giọng đọc neural
 
@@ -134,11 +153,11 @@ python3 scripts/tts_vi.py \
   --extra-tempo 1.12
 ```
 
-Lệnh này xuất các file WAV 48 kHz stereo cho từng cảnh (`scene_01.wav`, `scene_02.wav`, ...) cùng `work/audio/manifest.json` chứa mốc thời gian chính xác từng câu. Khi sửa vài câu rồi chạy lại, script tự dùng lại cache trong `work/audio/cache/` và chỉ gọi TTS cho các câu thay đổi.
+Xuất các file `scene_01.wav`, `scene_02.wav`, ... (48 kHz stereo) và `work/audio/manifest.json` chứa mốc thời gian chính xác từng câu.
 
-### 3. Ghép slide và phụ đề thành video 1080p
+### 3. Ghép slide & phụ đề ASS thành video 1080p30
 
-Đặt ảnh slide 1920×1080 (`slide_01.png`, `slide_02.png`, ...) vào thư mục `work/slides/` — chừa sẵn vùng trống 115 px ở cạnh dưới cho phụ đề — rồi chạy:
+Đặt ảnh slide `1920×1080` (`slide_01.png`, `slide_02.png`, ..., chừa vùng trống `115px` dưới đáy) vào `work/slides/`, sau đó chạy:
 
 ```bash
 python3 scripts/render_slides_video.py \
@@ -148,9 +167,9 @@ python3 scripts/render_slides_video.py \
   --workers 6
 ```
 
-Kết quả là `work/explainer.mp4` (1080p30 H.264, AAC 192 kbps, `-16 LUFS`, `+faststart`) kèm file phụ đề `work/explainer.srt`.
+Kết quả là `work/explainer.mp4` (`libx264`, 1080p30, AAC 192 kbps, `-16 LUFS`, `+faststart`) kèm file phụ đề `work/explainer.srt`.
 
-### 4. Kiểm tra lại trước khi xuất bản
+### 4. Kiểm tra hình ảnh & thông số đầu ra
 
 ```bash
 # Kiểm tra codec, độ phân giải và thời lượng
@@ -158,36 +177,44 @@ ffprobe -v error \
   -show_entries format=duration,size:stream=codec_name,width,height,r_frame_rate \
   -of default=noprint_wrappers=1 work/explainer.mp4
 
-# Tạo ảnh lưới 3x2 để kiểm tra nhanh bố cục slide và phụ đề
+# Xuất ảnh lưới 3×2 để kiểm tra nhanh bố cục slide và vị trí phụ đề
 ffmpeg -y -v error -i work/explainer.mp4 \
   -vf "fps=1/60,scale=640:-1,tile=3x2" -frames:v 1 work/qa_sheet.png
 ```
 
 ---
 
-## Tham số dòng lệnh
+## Tham số CLI
 
-### `scripts/tts_vi.py`
+<details>
+<summary><strong><code>scripts/tts_vi.py</code> — Tổng hợp giọng đọc Neural & chuẩn hóa ngữ điệu</strong></summary>
+
+<br />
 
 | Tham số | Mặc định | Ý nghĩa |
 |---|---|---|
 | `--script` | *(bắt buộc)* | File JSON danh sách `{id, title, narration}` |
 | `--out-dir` | *(bắt buộc)* | Thư mục lưu `cache/`, `scene_NN.wav` và `manifest.json` |
-| `--voice` | `vi-VN-NamMinhNeural` | Giọng Microsoft Edge Neural (`vi-VN-HoaiMyNeural`, `en-US-AndrewMultilingualNeural`, ...) |
+| `--voice` | `vi-VN-NamMinhNeural` | Giọng Edge Neural (`vi-VN-HoaiMyNeural`, `en-US-AndrewMultilingualNeural`, ...) |
 | `--rate` | `+30%` | Tốc độ đọc gốc của mô hình neural |
-| `--extra-tempo` | `1.12` | Hệ số tăng tốc nhẹ bằng FFmpeg `atempo` (đặt `1.0` để tắt) |
-| `--max-pause` | `0.26` | Giới hạn độ dài khoảng lặng giữa câu (giây) |
+| `--extra-tempo` | `1.12` | Hệ số tăng tốc nhẹ bằng FFmpeg `atempo` (`1.0` để tắt) |
+| `--max-pause` | `0.26` | Giới hạn khoảng lặng tối đa giữa câu (giây) |
 | `--sent-pause` | `0.14` | Khoảng nghỉ tự nhiên chèn giữa hai câu (giây) |
-| `--concurrency` | `2` | Số luồng gọi Edge TTS đồng thời (nên giữ nhỏ để tránh bị chặn) |
-| `--glossary` | `None` | File JSON ánh xạ ký hiệu/thuật ngữ sang cách đọc mượt |
+| `--concurrency` | `2` | Số luồng gọi Edge TTS đồng thời (giữ nhỏ để tránh bị giới hạn) |
+| `--glossary` | `None` | File JSON ánh xạ ký hiệu/thuật ngữ sang cách phát âm mượt |
 
-### `scripts/render_slides_video.py`
+</details>
+
+<details>
+<summary><strong><code>scripts/render_slides_video.py</code> — Ghép video 1080p30 song song</strong></summary>
+
+<br />
 
 | Tham số | Mặc định | Ý nghĩa |
 |---|---|---|
 | `--manifest` | *(bắt buộc)* | File `manifest.json` tạo bởi `tts_vi.py` |
 | `--slides-dir` | *(bắt buộc)* | Thư mục chứa `slide_01.png` .. `slide_NN.png` |
-| `--out` | *(bắt buộc)* | Đường dẫn file MP4 đầu ra (tự tạo `.srt` cùng tên) |
+| `--out` | *(bắt buộc)* | Đường dẫn file MP4 đầu ra (tự xuất `.srt` cùng tên) |
 | `--workers` | `6` | Số luồng FFmpeg render slide song song |
 | `--lead-in` | `0.35` | Khoảng đệm đầu mỗi slide trước khi đọc (giây) |
 | `--tail-out` | `0.45` | Khoảng giữ cuối mỗi slide sau khi đọc xong (giây) |
@@ -195,16 +222,48 @@ ffmpeg -y -v error -i work/explainer.mp4 \
 | `--fade-color` | `#FAF9F6` | Màu nền chuyển cảnh |
 | `--keep-tmp` | `False` | Giữ lại thư mục tạm `.render_tmp/` sau khi ghép xong |
 
+</details>
+
+<details>
+<summary><strong>Cấu trúc thư mục</strong></summary>
+
+<br />
+
+```text
+paper-video/
+├── assets/
+│   └── banner.svg                    # Banner đầu trang cho GitHub README
+├── SKILL.md                          # File đầu vào của Agent Skill
+├── references/
+│   ├── storytelling.md               # Cấu trúc 5 hồi & quy tắc 2 con số
+│   └── voice_and_prosody.md          # Thứ tự TTS, luật xử lý dấu câu & tốc độ ~1.5x
+├── scripts/
+│   ├── tts_vi.py                     # Edge Neural TTS có cache, retry & chuẩn hóa ngữ điệu
+│   └── render_slides_video.py        # Ghép video 1080p30 song song + ASS + -16 LUFS
+├── examples/
+│   ├── scenes.example.json           # File kịch bản mẫu
+│   └── glossary.example.json         # File từ điển phát âm mẫu
+├── README.md                         # Tài liệu tiếng Anh (mặc định)
+├── README.vi.md                      # Tài liệu tiếng Việt
+├── requirements.txt
+└── LICENSE
+```
+
+</details>
+
+<details>
+<summary><strong>Xử lý sự cố thường gặp</strong></summary>
+
+<br />
+
+- **Lỗi WebSocket `1006` từ Edge TTS:** Đây là giới hạn kết nối tạm thời từ phía máy chủ. `tts_vi.py` tự thử lại tối đa 8 lần với độ trễ ngẫu nhiên và lưu cache từng câu. Nếu chạy dài vẫn dừng giữa chừng, chỉ cần chạy lại đúng lệnh cũ để tiếp tục từ các câu còn thiếu.
+- **Phụ đề bị đổi font:** Style ASS mặc định dùng `IBM Plex Sans`. Cài thêm font này hoặc sửa dòng `Style: Default,...` trong `scripts/render_slides_video.py` sang font có sẵn trên máy (`Noto Sans`, `Inter`, `DejaVu Sans`).
+- **Làm video hoàn toàn bằng tiếng Anh:** Truyền `--voice en-US-AndrewMultilingualNeural` (hoặc giọng tiếng Anh khác). Lưu ý hàm `normalize_spoken_vi` hiện đổi dấu chấm thập phân sang `"phẩy"` và `%` sang `"phần trăm"` cho tiếng Việt; điều chỉnh hai dòng này nếu chạy kịch bản thuần tiếng Anh.
+
+</details>
+
 ---
 
-## Xử lý sự cố thường gặp
-
-- **Edge TTS báo lỗi WebSocket `1006`:** Đây là lỗi ngắt kết nối tạm thời phía dịch vụ. `tts_vi.py` tự thử lại tối đa 8 lần với độ trễ ngẫu nhiên và lưu cache từng câu. Nếu chạy dài vẫn dừng giữa chừng, chỉ cần chạy lại đúng lệnh cũ để tiếp tục từ câu còn thiếu.
-- **Phụ đề bị đổi sang font khác:** Kiểu ASS mặc định dùng `IBM Plex Sans`. Cài thêm font này hoặc đổi tên font ở dòng `Style: Default,...` trong `scripts/render_slides_video.py` sang font có sẵn trên máy (`Noto Sans`, `Inter`, `DejaVu Sans`, ...).
-- **Làm video hoàn toàn bằng tiếng Anh:** Truyền `--voice en-US-AndrewMultilingualNeural` (hoặc giọng tiếng Anh khác). Lưu ý hàm `normalize_spoken_vi` hiện đổi dấu chấm thập phân sang `"phẩy"` và `%` sang `"phần trăm"` cho tiếng Việt; bạn có thể điều chỉnh hai dòng này nếu dùng thuần tiếng Anh.
-
----
-
-## Giấy phép
-
-[MIT](LICENSE)
+<div align="center">
+  <sub>Phát hành theo giấy phép <a href="LICENSE">MIT</a> · Tạo bởi <a href="https://github.com/DongQuanz">@DongQuanz</a></sub>
+</div>
