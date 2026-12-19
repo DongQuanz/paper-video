@@ -1,0 +1,13 @@
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+work/
+.render_tmp/
+*.mp4
+*.wav
+*.mp3
+*.ass
+*.srt
+.env
+.DS_Store

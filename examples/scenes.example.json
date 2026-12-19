@@ -1,0 +1,12 @@
+[
+  {
+    "id": 1,
+    "title": "Hook & Central Question",
+    "narration": "Một mô hình đạt tới 92.4% trên bộ kiểm tra chuẩn, nhưng lại sụp đổ ngay khi ta đổi nhẹ vài chi tiết trong câu hỏi. Vì sao kết quả đẹp trên bảng điểm lại không đồng nghĩa với việc mô hình thực sự hiểu bài toán?"
+  },
+  {
+    "id": 2,
+    "title": "Intuition & Core Model",
+    "narration": "Thay vì nhồi toàn bộ tài liệu vào một vector duy nhất trước khi biết câu hỏi là gì, mô hình mới tách riêng từng bộ ba (x, y, z) và chỉ tập trung vào đúng phần ngữ cảnh liên quan."
+  }
+]
